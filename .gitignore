@@ -33,10 +33,11 @@ htmlcov/
 *.tmp
 *.bak
 
-# IDE / OS
+# IDE / OS / Notebooks
 .vscode/
 .idea/
 .DS_Store
 Thumbs.db
 desktop.ini
+.ipynb_checkpoints/
 tests

@@ -41,6 +41,32 @@ def _extract_error_detail(response: httpx.Response) -> str:
     return response.text or f"HTTP {response.status_code}"
 
 
+def _check_tryon_status(api_url: str) -> tuple[bool, dict | str]:
+    try:
+        with httpx.Client(timeout=5.0) as client:
+            res = client.get(f"{api_url}/api/v1/try-on/status")
+        if res.status_code == 200:
+            return True, res.json()
+        return False, _extract_error_detail(res)
+    except httpx.RequestError as exc:
+        return False, f"Cannot reach try-on status endpoint ({exc})"
+
+
+def _build_garment_description(analysis: dict | None) -> str:
+    """Create a concise IDM-VTON garment prompt from a prior garment analysis."""
+    if not analysis:
+        return ""
+    parts = [
+        analysis.get("primary_color"),
+        analysis.get("pattern"),
+        analysis.get("sleeve_type"),
+        analysis.get("neckline"),
+        analysis.get("category"),
+    ]
+    cleaned = [str(p).strip() for p in parts if p and str(p).strip().lower() != "not applicable"]
+    return " ".join(cleaned)
+
+
 def _check_health(api_url: str) -> tuple[bool, dict | str]:
     try:
         with httpx.Client(timeout=5.0) as client:
@@ -159,6 +185,7 @@ def main() -> None:
         st.subheader("Backend Status")
         if st.button("Check API Health", width="stretch"):
             st.session_state["health_result"] = _check_health(api_url)
+            st.session_state["tryon_status"] = _check_tryon_status(api_url)
 
         health_result = st.session_state.get("health_result")
         if health_result is None:
@@ -173,6 +200,15 @@ def main() -> None:
                     st.warning("API key is not configured in `.env`.")
             else:
                 st.error(str(info))
+
+        tryon_status = st.session_state.get("tryon_status")
+        if tryon_status is not None:
+            t_ok, t_info = tryon_status
+            if t_ok and isinstance(t_info, dict):
+                flag = "Ready" if t_info.get("configured") else "Not configured"
+                st.caption(f"Try-on: `{t_info.get('provider')}` ({flag})")
+            else:
+                st.caption(f"Try-on status error: {t_info}")
 
     is_full_mode = mode.startswith("Full")
     is_try_on_mode = mode == "Virtual Try-On"
@@ -231,6 +267,32 @@ def main() -> None:
                 )
 
     st.divider()
+
+    garment_description = ""
+    auto_crop = False
+    denoise_steps = 30
+    seed = 42
+    if is_try_on_mode:
+        last_analysis = None
+        last_result = st.session_state.get("last_result")
+        if isinstance(last_result, dict):
+            last_analysis = last_result.get("analysis") if "analysis" in last_result else last_result
+        default_desc = _build_garment_description(last_analysis)
+        with st.expander("Try-On Options (used by Colab IDM-VTON)", expanded=True):
+            garment_description = st.text_input(
+                "Garment Description",
+                value=default_desc,
+                placeholder="e.g., Black graphic print short sleeve crew neck T-shirt",
+                help="Auto-filled if you ran garment analysis first. Passed directly to IDM-VTON.",
+            )
+            opt_col1, opt_col2, opt_col3 = st.columns(3)
+            with opt_col1:
+                auto_crop = st.checkbox("Auto-crop person photo", value=False)
+            with opt_col2:
+                denoise_steps = st.slider("Denoise steps", min_value=10, max_value=50, value=30)
+            with opt_col3:
+                seed = st.number_input("Seed", min_value=0, max_value=999999, value=42, step=1)
+
     ready = (
         garment_upload is not None
         and garment_bytes is not None
@@ -264,10 +326,19 @@ def main() -> None:
             if is_try_on_mode
             else "Validating, preprocessing, and analyzing garment..."
         )
+        data = {}
+        if is_try_on_mode:
+            data = {
+                "garment_description": garment_description,
+                "auto_crop": str(auto_crop).lower(),
+                "denoise_steps": str(int(denoise_steps)),
+                "seed": str(int(seed)),
+            }
+
         with st.spinner(spinner_text):
             try:
-                with httpx.Client(timeout=180.0) as client:
-                    response = client.post(endpoint, files=files)
+                with httpx.Client(timeout=210.0) as client:
+                    response = client.post(endpoint, files=files, data=data)
             except httpx.ConnectError:
                 st.error(
                     f"Could not connect to FastAPI at `{api_url}`. "
@@ -275,7 +346,7 @@ def main() -> None:
                 )
                 st.stop()
             except httpx.TimeoutException:
-                st.error("The request timed out after 180 seconds. Please try again.")
+                st.error("The request timed out after 210 seconds. Please try again.")
                 st.stop()
             except httpx.RequestError as exc:
                 st.error(f"Request error: {exc}")
