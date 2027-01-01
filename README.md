@@ -14,12 +14,12 @@ Upload a photo of a **person** and a photo of a **clothing item** to:
 ### 1. App Home & Live Health Check
 The Streamlit UI connects to the FastAPI backend and shows live status for both **Gemini Vision** (garment analysis) and **IDM-VTON on Kaggle NoteBook** (virtual try-on).
 
-![AI Fashion Analyzer Home Dashboard](docs\1.png)
+![AI Fashion Analyzer Home Dashboard](docs/1.png)
 
 ### 2. Full Analysis Mode (Person + Garment)
 Upload both a person photo and a garment photo. Both images are validated, resized, and saved safely under `uploads/` for reuse.
 
-![Full Analysis Uploaded Images](docs\2.png)
+![Full Analysis Uploaded Images](docs/2.png)
 
 ![Full Analysis Extracted Attributes, Confidence, Logo/Text Detection, and Evidence](docs/3.png)
 
