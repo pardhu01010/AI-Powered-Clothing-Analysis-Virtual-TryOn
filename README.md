@@ -164,7 +164,7 @@ streamlit run streamlit_app.py
 ```
 
 ### 5. (Optional) Start free remote IDM-VTON on Kaggle
-1. Open [Kaggle Notebooks](https://www.kaggle.com/code) → **New Notebook** → **File → Import Notebook** → upload [notebooks/IDM_VTON_Kaggle_Server.ipynb](notebooks/IDM_VTON_Kaggle_Server.ipynb).
+1. Open [Kaggle Notebooks](https://www.kaggle.com/code) → **New Notebook** → **File → Import Notebook** → upload [notebooks/AI_Fashion_Virtual_TryOn.ipynb](notebooks/IDM_VTON_Kaggle_Server.ipynb).
 2. In the right-hand **Settings** panel (account must be phone-verified once):
    - **Accelerator:** `GPU T4 x2` (or `GPU P100`)
    - **Internet:** `On`
